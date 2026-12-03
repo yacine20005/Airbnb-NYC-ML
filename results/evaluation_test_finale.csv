@@ -1,0 +1,2 @@
+modèle,max_iter,max_leaf_nodes,annonces_entraînement,annonces_test,MAE,RMSE,R²,temps_apprentissage_s,temps_prediction_test_s
+Histogram Gradient Boosting,100,31,38358,9779,52.62897988204609,189.34768731454443,0.18955753252755336,2.3408923340030015,0.019607207999797538

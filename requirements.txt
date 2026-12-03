@@ -1,0 +1,21 @@
+# Dépendances ML du projet Airbnb NYC 2019 (versions exactes de l'environnement .venv)
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+matplotlib==3.11.2
+threadpoolctl==3.8.0
+
+# Modèles tabulaires récents (fondationnels & deep learning)
+torch==2.15.0
+structured-data-models==0.3.0
+tabicl==2.2.0
+tabm==0.0.3
+rtdl_num_embeddings==0.0.12
+
+# Clustering géographique (e-means)
+faiss-cpu==1.16.0
+
+# Exécution du notebook
+ipykernel==7.4.0

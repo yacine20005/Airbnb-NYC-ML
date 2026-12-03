@@ -1,0 +1,19 @@
+niveau,groupe,libelle,nombre_annonces,prix_median,prix_moyen
+arrondissement,Manhattan,Manhattan,17380,150.0,198.61
+arrondissement,Brooklyn,Brooklyn,16096,90.0,124.63
+arrondissement,Queens,Queens,4482,75.0,99.32
+arrondissement,Staten Island,Staten Island,294,75.0,116.04
+arrondissement,Bronx,Bronx,864,65.0,89.11
+room_type,Entire home/apt,Entire home/apt,20380,160.0,212.5
+room_type,Private room,Private room,17817,70.0,90.87
+room_type,Shared room,Shared room,919,45.0,70.15
+top10_quartier_n30,Manhattan,Tribeca,144,281.0,495.73
+top10_quartier_n30,Manhattan,NoHo,57,225.0,264.72
+top10_quartier_n30,Manhattan,Flatiron District,62,225.0,366.94
+top10_quartier_n30,Manhattan,Midtown,1253,206.0,277.92
+top10_quartier_n30,Manhattan,Financial District,609,200.0,224.48
+top10_quartier_n30,Manhattan,West Village,621,200.0,271.33
+top10_quartier_n30,Manhattan,Chelsea,880,199.0,258.05
+top10_quartier_n30,Manhattan,Battery Park City,59,199.0,400.9
+top10_quartier_n30,Manhattan,SoHo,283,198.0,274.61
+top10_quartier_n30,Manhattan,Greenwich Village,308,196.0,260.38
