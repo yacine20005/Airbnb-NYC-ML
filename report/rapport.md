@@ -122,7 +122,7 @@ Sur le pilote 3 plis, Kumo avec 2 estimateurs obtient une MAE de **57,49 $** (RM
 |---|---|---:|---:|---:|---|
 | **Kumo Tabular Small (2 est.)** | 10 tabulaires | **50,08** | 190,98 | 0,176 | 28,59 s (prédiction, MPS) |
 | HGB (variables communes) | 10 tabulaires | 54,58 | 190,76 | 0,177 | 2,22 s (fit + prédiction, CPU) |
-| **HGB optimisé (complet)** | 10 + `name` TF-IDF | 52,33 | **189,19** | **0,191** | ~17,4 s / pli CV (fit), < 0,1 s (préd., CPU) |
+| **HGB optimisé (complet)** | 10 + `name` TF-IDF | 52,33 | **189,19** | **0,191** | ~16,6 s / pli CV (fit), < 0,1 s (préd., CPU) |
 
 **Pourquoi Kumo gagne 4,50 $ en MAE mais perd légèrement en RMSE (+0,22 $) et R² (-0,001) face à HGB sur les mêmes variables ?** L'explication est mathématique : pour transformer les 999 quantiles de Kumo en prédiction ponctuelle, j'extrais la **médiane** (quantile 0,50, indice `499`). Or la médiane conditionnelle minimise exactement la **norme $L_1$ (MAE)**. À l'inverse, `HistGradientBoostingRegressor` minimise par défaut l'erreur quadratique (**MSE, norme $L_2$**), dont l'optimum est l'**espérance conditionnelle**, ce qui optimise le RMSE et le R². Sur une distribution de prix fortement asymétrique à droite, l'espérance reste systématiquement au-dessus de la médiane : Kumo est donc mécaniquement avantagé sur la MAE et légèrement pénalisé sur le RMSE.
 
@@ -168,7 +168,7 @@ En complément du pipeline principal, j'ai testé une création de variables gé
 | Entrées de la forêt aléatoire (pilote 3 plis) | MAE (USD) | RMSE (USD) | R² |
 |---|---:|---:|---:|
 | Variables initiales seules | 63,22 | 171,87 | 0,188 |
-| Variables initiales + distances K-Means | 62,59 | 171,69 | 0,191 |
+| Variables initiales + distances K-Means | 62,59 | 171,69 | 0,190 |
 | Variables initiales + distances e-means | 62,70 | 171,85 | 0,188 |
 
 Le gain reste inférieur au dollar dans les deux cas, et l'écart de **0,11 $** entre K-Means et e-means n'est pas concluant. Surtout, e-means a été conçu pour des embeddings haute dimension à grande échelle [1] : cet essai en 2D ne reproduit pas les conditions de l'article. Je garde donc cette expérience comme une ouverture honnête, volontairement écartée du modèle final.
@@ -177,9 +177,9 @@ Le gain reste inférieur au dollar dans les deux cas, et l'écart de **0,11 $** 
 
 ## 9. Limites et conclusion
 
-Quatre limites encadrent l'interprétation de ces résultats : les annonces datent de 2019 (les tarifs actuels de NYC ont évolué), le découpage aléatoire ne simule pas une dérive temporelle future, une première exploration descriptive a été menée sur le fichier complet avant le split (ce qui atténue légèrement l'indépendance du test), et la présence d'annonces de luxe non filtrées dans le test plafonne mécaniquement le R² autour de 0,19.
+Quatre limites encadrent l'interprétation de ces résultats : les annonces datent de 2019 (les tarifs actuels de NYC ont évolué), le découpage aléatoire ne simule pas une dérive temporelle future, une première exploration descriptive a été menée sur le fichier complet avant le split (ce qui atténue légèrement l'indépendance du test), et la présence d'annonces de luxe non filtrées dans le test (combinée à l'absence d'attributs clés comme la surface ou le nombre de chambres) plafonne mécaniquement le R² autour de 0,19. Comme piste d'amélioration immédiate, une transformation logarithmique de la cible (`log(1 + price)`) ou un entraînement de HGB en perte $L_1$ (`loss="absolute_error"`) permettrait de compresser l'effet des prix extrêmes sans filtrer le 99e centile.
 
-Au final, l'étude débouche sur deux modèles complémentaires et bien compris : **Kumo Tabular Small** s'impose sur la métrique principale (**MAE = 50,08 $**) et restitue fidèlement les prix médians par quartier et type de logement grâce à son estimation par quantiles ; **HGB optimisé avec TF-IDF** reste la référence opérationnelle la plus complète lorsqu'on recherche rapidité d'inférence (< 0,1 s en prédiction CPU ; ~17,4 s/pli en fit contre 2,3 s pour HGB défaut), interprétabilité (importance des variables) et meilleurs RMSE/R² (**189,19 $** / **0,191**).
+Au final, l'étude débouche sur deux modèles complémentaires et bien compris : **Kumo Tabular Small** s'impose sur la métrique principale (**MAE = 50,08 $**) et restitue fidèlement les prix médians par quartier et type de logement grâce à son estimation par quantiles ; **HGB optimisé avec TF-IDF** reste la référence opérationnelle la plus complète lorsqu'on recherche rapidité d'inférence (< 0,1 s en prédiction CPU ; ~16,6 s/pli en fit contre 2,3 s pour HGB défaut), interprétabilité (importance des variables) et meilleurs RMSE/R² (**189,19 $** / **0,191**).
 
 ## Références
 
@@ -187,3 +187,4 @@ Au final, l'étude débouche sur deux modèles complémentaires et bien compris 
 2. Scikit-learn, [HistGradientBoostingRegressor](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html), [RandomForestRegressor](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestRegressor.html) et [KMeans](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html).
 3. [Kumo Tabular, bibliothèque `structured-data-models`](https://pypi.org/project/structured-data-models/).
 4. TabICLv2, [documentation du paquet](https://pypi.org/project/tabicl/) et [article](https://arxiv.org/abs/2602.11139).
+5. TabArena, [classement de référence des modèles tabulaires (Hugging Face Spaces)](https://huggingface.co/spaces/TabArena/leaderboard).
