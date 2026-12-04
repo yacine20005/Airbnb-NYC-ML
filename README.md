@@ -75,7 +75,7 @@ Airbnb-NYC-ML/
 ├── data/
 │   └── AB_NYC_2019.csv           # Jeu de données Airbnb NYC 2019
 ├── notebooks/
-│   └── 01_exploration.ipynb      # EDA, benchmarks 10 modèles, tuning, diagnostic, e-means
+│   └── HAMADOUCHE_YACINE_notebook.ipynb # EDA, benchmarks 10 modèles, tuning, diagnostic, e-means
 ├── figures/                      # 8 graphiques haute résolution (PNG)
 ├── results/                      # CSV des benchmarks, diagnostics et prédictions
 ├── report/
