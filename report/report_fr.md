@@ -1,6 +1,6 @@
 # Prédire le prix des annonces Airbnb à New York
 
-**Yacine Hamadouche** · Projet de Machine Learning (M1 S7)
+**Yacine Hamadouche** · Projet de Machine Learning
 
 ## Résumé
 
@@ -19,11 +19,11 @@ Sur l'ensemble d'entraînement, la distribution des prix est fortement asymétri
 - **Le type de logement (`room_type`)** : un logement entier (*Entire home/apt*, n = 20 380) se loue **160 $** en médiane, contre **70 $** pour une chambre privée (*Private room*, n = 17 817) et **45 $** pour une chambre partagée (*Shared room*, n = 919).
 - **L'arrondissement (`neighbourhood_group`)** : **Manhattan** domine à **150 $** en médiane (n = 17 380), suivi de **Brooklyn** à **90 $** (n = 16 096), **Queens** à **75 $** (n = 4 482), **Staten Island** à **75 $** (n = 294) et le **Bronx** à **65 $** (n = 864).
 
-![Distribution des prix (zoom $\le$ 799 \$) et prix par arrondissement sur le jeu d'entraînement.](../figures/eda_prix_et_arrondissements.png){ width=96% }
+![Distribution des prix (zoom $\le$ 799 \$) et prix par arrondissement sur le jeu d'entraînement.](../figures/eda_price_and_boroughs.png){ width=96% }
 
 À l'échelle des quartiers, filtrer sur un effectif minimal ($n \ge 30$) est indispensable pour éviter le biais des petits effectifs (sans filtre, Fort Wadsworth apparaît en tête à 800 $ avec une seule annonce). Sur les quartiers représentatifs, le **top 10 est à 100 % situé à Manhattan** : **Tribeca (281 $, n = 144)**, **NoHo (225 $, n = 57)**, **Flatiron District (225 $, n = 62)**, **Midtown (206 $, n = 1 253)**, **Financial District (200 $, n = 609)**, **West Village (200 $, n = 621)**, **Chelsea (199 $, n = 880)**, **Battery Park City (199 $, n = 59)**, **SoHo (198 $, n = 283)** et **Greenwich Village (196 $, n = 308)**. La carte ci-dessous confirme ce gradient spatial centré sur Lower/Midtown Manhattan et la rive ouest de Brooklyn, tandis que les corrélations linéaires directes avec `price` restent modestes (ce qui anticipe l'intérêt des modèles non linéaires).
 
-![Carte géographique des prix à New York et matrice de corrélations des variables numériques.](../figures/eda_carte_nyc_et_correlations.png){ width=94% }
+![Carte géographique des prix à New York et matrice de corrélations des variables numériques.](../figures/eda_nyc_map_and_correlations.png){ width=94% }
 
 ---
 
@@ -72,7 +72,7 @@ Ensuite, **TabICLv2** prend la tête du pilote (MAE 57,45 $, soit 2,52 $ de mieu
 
 ## 4. Diagnostic de surapprentissage et optimisation de HGB
 
-Pour appliquer rigoureusement le diagnostic **Biais-Variance** vu en cours, j'ai comparé les scores sur le **train filtré ($\le$ p99)**, en **validation croisée 3 plis (non filtrée)** et sur le **test final (non filtré)** pour les principales familles classiques, puis optimisé les hyperparamètres de HGB par **`RandomizedSearchCV`** (8 combinaisons évaluées sur le train, meilleure configuration : `max_iter=250`, `max_leaf_nodes=63`, `min_samples_leaf=20`, `l2_regularization=10.0`, `learning_rate=0.03`).
+Pour appliquer rigoureusement un diagnostic **Biais-Variance**, j'ai comparé les scores sur le **train filtré ($\le$ p99)**, en **validation croisée 3 plis (non filtrée)** et sur le **test final (non filtré)** pour les principales familles classiques, puis optimisé les hyperparamètres de HGB par **`RandomizedSearchCV`** (8 combinaisons évaluées sur le train, meilleure configuration : `max_iter=250`, `max_leaf_nodes=63`, `min_samples_leaf=20`, `l2_regularization=10.0`, `learning_rate=0.03`).
 
 | Modèle | MAE Train | MAE CV | MAE Test | RMSE Train | RMSE CV | RMSE Test | R² Train | R² CV | R² Test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -84,7 +84,7 @@ Pour appliquer rigoureusement le diagnostic **Biais-Variance** vu en cours, j'ai
 
 *\*Pour Kumo, la colonne CV correspond au pilote 3 plis (5 000 annonces) ; le modèle étant pré-entraîné sans ajustement de poids, un score « train » n'a pas de sens direct.*
 
-![Diagnostic biais-variance (Train vs CV vs Test) et effet de la régularisation par RandomizedSearchCV sur HGB.](../figures/diagnostic_surapprentissage.png){ width=96% }
+![Diagnostic biais-variance (Train vs CV vs Test) et effet de la régularisation par RandomizedSearchCV sur HGB.](../figures/overfitting_diagnostics.png){ width=96% }
 
 La grille biais-variance permet de classer clairement chaque modèle :
 
@@ -96,11 +96,11 @@ La grille biais-variance permet de classer clairement chaque modèle :
 
 ## 5. Analyse des erreurs, importance des variables et structure du modèle
 
-Pour comprendre ce que le modèle apprend et où il se trompe, j'ai produit les quatre diagnostics demandés sur le jeu de test.
+Pour comprendre ce que le modèle apprend et où il se trompe, j'ai produit quatre diagnostics complémentaires sur le jeu de test.
 
-![Prédictions vs prix réels sur le jeu de test (Kumo et HGB complet).](../figures/predictions_vs_reel.png){ width=94% }
+![Prédictions vs prix réels sur le jeu de test (Kumo et HGB complet).](../figures/predictions_vs_actual.png){ width=94% }
 
-![Distribution des résidus (prix réel moins prix prédit) sur le jeu de test.](../figures/histogramme_residus.png){ width=94% }
+![Distribution des résidus (prix réel moins prix prédit) sur le jeu de test.](../figures/residuals_histogram.png){ width=94% }
 
 Les nuages *Prédictions vs Réel* montrent un alignement satisfaisant sous 400 $, puis un **plafonnement net au-delà de 600–800 $** : comme le train est filtré au 99e percentile (799 $), ni Kumo ni HGB ne prédisent les tarifs extrêmes à plusieurs milliers de dollars. L'histogramme des résidus confirme que les erreurs sont centrées autour de zéro, mais avec une queue positive liée à ces logements atypiques, ce qui explique un RMSE autour de 190 $ et un R² proche de 0,19 malgré une MAE de 50–52 $.
 
@@ -108,7 +108,7 @@ Les nuages *Prédictions vs Réel* montrent un alignement satisfaisant sous 400 
 
 L'importance par permutation sur HGB complet (mesurée en dégradation de MAE sur 1 500 annonces test) confirme quantitativement l'EDA : **`room_type` écrase les autres attributs (+27,32 $)**, devant **`longitude` (+7,44 $)**, **`availability_365` (+5,55 $)** et **`minimum_nights` (+5,39 $)**. Point notable : **le titre `name` (TF-IDF + SVD) arrive en 5e position (+5,36 $)**, devant `latitude` (+4,90 $), `neighbourhood` (+1,66 $) et `number_of_reviews` (+1,58 $). Des mots-clés comme *luxury*, *penthouse*, *loft* ou *studio* apportent donc un signal réel que les variables tabulaires seules ne suffisent pas à remplacer.
 
-![Représentation graphique du pipeline de prétraitement et d'un arbre de décision représentatif du modèle.](../figures/representation_modele.png){ width=90% }
+![Représentation graphique du pipeline de prétraitement et d'un arbre de décision représentatif du modèle.](../figures/model_architecture.png){ width=90% }
 
 ---
 
@@ -132,16 +132,16 @@ Sur le pilote 3 plis, Kumo avec 2 estimateurs obtient une MAE de **57,49 $** (RM
 
 La comparaison des prédictions médianes par catégorie sur le jeu de test illustre directement cette différence entre estimateur $L_1$ (Kumo) et estimateur $L_2$ (HGB).
 
-![Comparaison des prédictions médianes (Kumo et HGB) face à la médiane observée par arrondissement et type de logement.](../figures/inference_categories.png){ width=96% }
+![Comparaison des prédictions médianes (Kumo et HGB) face à la médiane observée par arrondissement et type de logement.](../figures/category_inference.png){ width=96% }
 
 Sur **Manhattan**, la médiane observée est de **149 $** : Kumo prédit **150,2 $** (écart +1,2 $) tandis que HGB prédit **163,9 $** (+14,9 $). Le même schéma se répète sur **Brooklyn** (**90 $** observés vs **90,5 $** pour Kumo et **102,7 $** pour HGB), sur **Staten Island** (**75 $** vs **75,0 $** et **76,5 $**), et par type de logement : *Entire home/apt* (**160 $** vs **159,4 $** Kumo et **176,7 $** HGB) et *Shared room* (**49 $** vs **49,2 $** Kumo et **63,1 $** HGB). Kumo colle ainsi presque exactement à la médiane réelle de chaque segment, alors que HGB vise la moyenne conditionnelle.
 
-### Utilisation de `HAMADOUCHE_YACINE.py`
+### Utilisation de `predict.py`
 
-Le script `HAMADOUCHE_YACINE.py` charge les artefacts de façon paresseuse (`@lru_cache`), valide les bornes des entrées et expose `predict_price(...)` (Kumo, graine fixe `42`) ainsi que `predict_price_hgb(...)`, qui recharge l'artefact HGB complet défaut (avec TF-IDF, MAE 52,63 $, entraîné en 2,34 s) sauvegardé sur disque. Le paramètre `name` est accepté par les deux fonctions pour garder une interface uniforme (exploité par HGB, ignoré par Kumo).
+Le script `predict.py` charge les artefacts de façon paresseuse (`@lru_cache`), valide les bornes des entrées et expose `predict_price(...)` (Kumo, graine fixe `42`) ainsi que `predict_price_hgb(...)`, qui recharge l'artefact HGB complet défaut (avec TF-IDF, MAE 52,63 $, entraîné en 2,34 s) sauvegardé sur disque. Le paramètre `name` est accepté par les deux fonctions pour garder une interface uniforme (exploité par HGB, ignoré par Kumo).
 
 ```python
-from HAMADOUCHE_YACINE import predict_price, predict_price_hgb
+from predict import predict_price, predict_price_hgb
 
 prix_kumo = predict_price(
     name="Sunny private room near Bedford Ave",
@@ -157,7 +157,7 @@ prix_hgb = predict_price_hgb(
 )
 ```
 
-En mode ligne de commande (`python HAMADOUCHE_YACINE.py`), le script affiche les tableaux sauvegardés, exécute trois prédictions contrastées en direct — **Brooklyn / Williamsburg (Private room)** : 105,88 $ (Kumo) vs 84,09 $ (HGB), **Manhattan / Midtown (Entire home/apt)** : 245,45 $ vs 263,08 $, **Bronx / Fordham (Shared room)** : 46,70 $ vs 52,16 $ — et vérifie cinq tests de cohérence (déterminisme Kumo et HGB, positivité, ordre Manhattan > Bronx pour les deux modèles).
+En mode ligne de commande (`python predict.py`), le script affiche les tableaux sauvegardés, exécute trois prédictions contrastées en direct — **Brooklyn / Williamsburg (Private room)** : 105,88 $ (Kumo) vs 84,09 $ (HGB), **Manhattan / Midtown (Entire home/apt)** : 245,45 $ vs 263,08 $, **Bronx / Fordham (Shared room)** : 46,70 $ vs 52,16 $ — et vérifie cinq tests de cohérence (déterminisme Kumo et HGB, positivité, ordre Manhattan > Bronx pour les deux modèles).
 
 ---
 

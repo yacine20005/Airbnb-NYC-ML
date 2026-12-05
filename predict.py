@@ -8,8 +8,8 @@ import pandas as pd
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
 RESULTS_DIR = BASE_DIR / "results"
-MODEL_HGB_PATH = MODELS_DIR / "modele_hist_gradient_boosting_airbnb.joblib"
-KUMO_CONTEXT_PATH = MODELS_DIR / "modele_kumo_contexte_airbnb.joblib"
+MODEL_HGB_PATH = MODELS_DIR / "hgb_airbnb.joblib"
+KUMO_CONTEXT_PATH = MODELS_DIR / "kumo_context_airbnb.joblib"
 
 EXPECTED_QUANTILES = 999
 MEDIAN_QUANTILE_IDX = 499
@@ -217,21 +217,21 @@ def _run_demo() -> None:
 
     _print_csv_section(
         "3-fold pilot benchmark (5,000 listings)",
-        "comparaison_modeles_pilote.csv",
+        "pilot_model_comparison.csv",
         ["modèle", "MAE", "RMSE", "R²", "temps_s"],
     )
     _print_csv_section(
         "Overfitting diagnostic (Train vs CV vs Test)",
-        "diagnostic_surapprentissage.csv",
+        "overfitting_diagnostics.csv",
     )
     _print_csv_section(
         "Final test evaluation — Full HGB (with TF-IDF)",
-        "evaluation_test_finale.csv",
+        "final_test_evaluation.csv",
         ["modèle", "annonces_entraînement", "annonces_test", "MAE", "RMSE", "R²"],
     )
     _print_csv_section(
         "Final test evaluation — Kumo vs HGB (10 shared features)",
-        "evaluation_kumo_test.csv",
+        "kumo_test_evaluation.csv",
         ["modèle", "n_estimators", "MAE", "RMSE", "R²", "temps_prediction_test_s", "device"],
     )
 

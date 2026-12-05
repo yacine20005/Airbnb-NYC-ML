@@ -1,50 +1,52 @@
-# Prédiction du prix des annonces Airbnb à New York
+# Predicting Airbnb Listing Prices in New York City
 
-Modélisation supervisée du prix par nuit (`price`, en USD) sur le jeu de données **Airbnb NYC 2019** (`AB_NYC_2019.csv`, 48 895 annonces, 16 variables), comparant des baselines tabulaires classiques (scikit-learn), du deep learning tabulaire (MLP, TabM) et des modèles fondationnels récents (**TabICLv2**, **Kumo Tabular Small**).
+Supervised modeling of nightly listing price (`price`, in USD) on the **Airbnb NYC 2019** dataset (`AB_NYC_2019.csv`, 48,895 listings, 16 features), comparing classical tabular baselines (scikit-learn), tabular deep learning (MLP, TabM), and recent foundation models (**TabICLv2**, **Kumo Tabular Small**).
 
-## Protocole
+**Reports:** [English (PDF)](report/report_en.pdf) · [English (Markdown)](report/report_en.md) · [French (PDF)](report/report_fr.pdf) · [French (Markdown)](report/report_fr.md)
 
-- **Découpage** : 80 % développement (39 116 annonces) / 20 % test final intact (9 779 annonces), `random_state=42`.
-- **Anti-leakage** : filtrage des valeurs extrêmes (`price > 0`, `<= p99`, `minimum_nights <= p99`) et ajustement du prétraitement (imputation, standardisation, one-hot, TF-IDF + SVD 30 composantes sur `name`) calculés uniquement sur l'entraînement de chaque pli. Le test final conserve toutes ses observations, valeurs extrêmes comprises.
-- **Sélection** : pilote 3-fold sur 5 000 annonces (10 modèles supervisés + référence médiane), puis passage à l'échelle sur les 38 358 annonces d'entraînement filtrées. **TabICLv2** (meilleur au pilote : 57,45 $ MAE) dépassant une heure sur le train complet, l'évaluation finale a été basculée vers **Kumo Tabular Small** (in-context learning pré-entraîné, 2 estimateurs).
+## Protocol
 
-## Résultats clés (test final — 9 779 annonces)
+- **Split**: 80% development (39,116 listings) / 20% untouched final test set (9,779 listings), `random_state=42`.
+- **Anti-leakage**: outlier filtering (`price > 0`, `<= p99`, `minimum_nights <= p99`) and preprocessing fitting (imputation, standardization, one-hot encoding, TF-IDF + 30-component SVD on `name`) are computed strictly on the training split of each fold. The final test set retains all observations, extreme values included.
+- **Model selection**: 3-fold pilot across 5,000 listings (10 supervised models + median baseline), followed by scaling up to the 38,358 filtered training listings. Because **TabICLv2** (best on the pilot: \$57.45 MAE) exceeded one hour on the full training set, the final evaluation switched to **Kumo Tabular Small** (pre-trained in-context learning, 2 estimators).
 
-| Modèle | Variables | MAE (USD) | RMSE (USD) | R² | Temps mesuré |
+## Key Results (Final Test Set — 9,779 Listings)
+
+| Model | Features | MAE (USD) | RMSE (USD) | R² | Measured Time |
 |---|---|---:|---:|---:|---|
-| **Kumo Tabular Small** (`n_estimators=2`) | 10 tabulaires | **50,08** | 190,98 | 0,176 | 28,6 s prédiction (MPS) |
-| **HistGradientBoosting** (référence comparable) | 10 tabulaires | 54,58 | 190,76 | 0,177 | 2,2 s fit + prédiction (CPU) |
-| **HistGradientBoosting** (complet, défaut) | 10 tabulaires + `name` (TF-IDF/SVD) | 52,63 | 189,35 | 0,190 | 2,3 s fit / 0,02 s prédiction (CPU) |
-| **HistGradientBoosting** (optimisé `RandomizedSearchCV`) | 10 tabulaires + `name` (TF-IDF/SVD) | 52,33 | **189,19** | **0,191** | Régularisé (`l2=10.0`, `lr=0.03`) |
+| **Kumo Tabular Small** (`n_estimators=2`) | 10 tabular | **50.08** | 190.98 | 0.176 | 28.6 s prediction (MPS) |
+| **HistGradientBoosting** (comparable baseline) | 10 tabular | 54.58 | 190.76 | 0.177 | 2.2 s fit + prediction (CPU) |
+| **HistGradientBoosting** (full, default) | 10 tabular + `name` (TF-IDF/SVD) | 52.63 | 189.35 | 0.190 | 2.3 s fit / 0.02 s prediction (CPU) |
+| **HistGradientBoosting** (tuned `RandomizedSearchCV`) | 10 tabular + `name` (TF-IDF/SVD) | 52.33 | **189.19** | **0.191** | Regularized (`l2=10.0`, `lr=0.03`) |
 
-### Aperçu visuel
+### Visual Overview
 
-![Prédictions vs médiane observée par catégorie](figures/inference_categories.png)
+![Predicted vs observed median by category](figures/category_inference.png)
 
-![Importance des variables par permutation (HGB complet)](figures/feature_importance.png)
+![Permutation feature importance (full HGB)](figures/feature_importance.png)
 
-### Pourquoi Kumo gagne en MAE (-4,50 $) mais pas en RMSE / R² ?
+### Why Does Kumo Win on MAE (-\$4.50) but Not on RMSE / R²?
 
-- **L1 (médiane) vs L2 (moyenne)** : Kumo retourne une distribution de **999 quantiles**. L'estimation ponctuelle retenue est la **médiane** (indice `499`), qui est l'estimateur optimal pour la perte **L1 (MAE)**.
-- À l'inverse, `HistGradientBoostingRegressor` optimise par défaut la perte **L2 (MSE)** et prédit l'espérance conditionnelle, mécaniquement favorisée sur **RMSE** et **R²** face à une distribution de prix fortement asymétrique à droite.
-- **Compromis opérationnel** : Kumo améliore sensiblement l'erreur médiane typique mais reste ~13× plus lent que HGB et n'exploite pas directement le texte libre (`name`).
+- **L1 (median) vs L2 (mean)**: Kumo outputs a distribution of **999 quantiles**. The selected point estimate is the **median** (index `499`), which is the optimal estimator for **L1 loss (MAE)**.
+- Conversely, `HistGradientBoostingRegressor` minimizes **L2 loss (MSE)** by default and predicts the conditional mean, which is mechanically favored on **RMSE** and **R²** when facing a heavily right-skewed price distribution.
+- **Operational trade-off**: Kumo substantially reduces typical median error, but remains ~13× slower than HGB and does not directly exploit free-text titles (`name`).
 
-## Lancer la démo
+## Running the Demo
 
 ```bash
-# Depuis la racine du dépôt (avec l'environnement virtuel du projet)
+# From the repository root (using the project's virtual environment)
 pip install -r requirements.txt
-python HAMADOUCHE_YACINE.py
+python predict.py
 ```
 
-Le script s'exécute sans réentraînement : il charge les benchmarks CSV sauvegardés, prédit 3 annonces NYC contrastées (Brooklyn/Williamsburg, Manhattan/Midtown, Bronx/Fordham) avec Kumo et HGB, et vérifie les invariants de base (déterminisme, positivité, cohérence de prix).
+The script runs without retraining: it loads the saved CSV benchmarks, predicts 3 contrasting NYC listings (Brooklyn/Williamsburg, Manhattan/Midtown, Bronx/Fordham) using both Kumo and HGB, and verifies basic invariants (determinism, positivity, and price ordering).
 
-### Utilisation en module Python
+### Using as a Python Module
 
 ```python
-from HAMADOUCHE_YACINE import predict_price, predict_price_hgb
+from predict import predict_price, predict_price_hgb
 
-prix_kumo = predict_price(
+kumo_price = predict_price(
     name="Sunny private room near Bedford Ave",
     neighbourhood_group="Brooklyn",
     neighbourhood="Williamsburg",
@@ -53,7 +55,7 @@ prix_kumo = predict_price(
     longitude=-73.95551,
 )
 
-prix_hgb = predict_price_hgb(
+hgb_price = predict_price_hgb(
     name="Sunny private room near Bedford Ave",
     neighbourhood_group="Brooklyn",
     neighbourhood="Williamsburg",
@@ -63,24 +65,25 @@ prix_hgb = predict_price_hgb(
 )
 ```
 
-## Structure du dossier
+## Project Structure
 
 ```text
 Airbnb-NYC-ML/
-├── HAMADOUCHE_YACINE.py          # API d'inférence (Kumo & HGB) + démo CLI
-├── HAMADOUCHE_YACINE.pdf         # Rapport final compilé (8 pages)
-├── README.md                     # Présentation du projet
-├── requirements.txt              # Dépendances Python exactes
-├── Brewfile                      # Dépendances système (pandoc, tectonic)
+├── predict.py                    # Inference API (Kumo & HGB) + CLI demo
+├── README.md                     # Project overview
+├── requirements.txt              # Exact Python dependencies
+├── Brewfile                      # System dependencies (pandoc, tectonic)
 ├── data/
-│   └── AB_NYC_2019.csv           # Jeu de données Airbnb NYC 2019
+│   └── AB_NYC_2019.csv           # Airbnb NYC 2019 dataset
 ├── notebooks/
-│   └── HAMADOUCHE_YACINE_notebook.ipynb # EDA, benchmarks 10 modèles, tuning, diagnostic, e-means
-├── figures/                      # 8 graphiques haute résolution (PNG)
-├── results/                      # CSV des benchmarks, diagnostics et prédictions
+│   └── airbnb_nyc_price_modeling.ipynb # EDA, 10-model benchmarks, tuning, diagnostics, e-means
+├── figures/                      # 8 high-resolution charts (PNG)
+├── results/                      # Benchmark, diagnostic, and prediction CSVs
 ├── report/
-│   ├── rapport.md                # Source Markdown du rapport
-│   └── generer_rapport.sh        # Compilation reproductible (`bash report/generer_rapport.sh`)
-├── models/                       # Artefacts `.joblib` locaux (ignorés par .gitignore)
-└── docs/                         # Énoncé & fiche de soutenance locaux (ignorés par .gitignore)
+│   ├── report_en.md              # English report Markdown source
+│   ├── report_en.pdf             # Compiled English report (8 pages)
+│   ├── report_fr.md              # French report Markdown source
+│   ├── report_fr.pdf             # Compiled French report (8 pages)
+│   └── build_report.sh           # Reproducible PDF build (`bash report/build_report.sh [en|fr|all]`)
+└── models/                       # Local `.joblib` artifacts (ignored by .gitignore)
 ```
