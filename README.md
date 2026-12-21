@@ -1,89 +1,143 @@
-# Predicting Airbnb Listing Prices in New York City
+# Airbnb NYC Price Prediction
 
-Supervised modeling of nightly listing price (`price`, in USD) on the **Airbnb NYC 2019** dataset (`AB_NYC_2019.csv`, 48,895 listings, 16 features), comparing classical tabular baselines (scikit-learn), tabular deep learning (MLP, TabM), and recent foundation models (**TabICLv2**, **Kumo Tabular Small**).
+An end-to-end machine learning project that predicts nightly Airbnb listing prices in New York City from location, room characteristics, availability, review history, and listing titles.
 
-**Reports:** [English (PDF)](report/report_en.pdf) · [English (Markdown)](report/report_en.md) · [French (PDF)](report/report_fr.pdf) · [French (Markdown)](report/report_fr.md)
+**Why this project:** I built a leakage-safe modeling workflow, benchmarked classical and modern tabular approaches, compared loss objectives, and delivered reusable inference for the two strongest models.
 
-## Protocol
+> Built with Python, scikit-learn, PyTorch, Kumo Tabular, and TabICL.
 
-- **Split**: 80% development (39,116 listings) / 20% untouched final test set (9,779 listings), `random_state=42`.
-- **Anti-leakage**: outlier filtering (`price > 0`, `<= p99`, `minimum_nights <= p99`) and preprocessing fitting (imputation, standardization, one-hot encoding, TF-IDF + 30-component SVD on `name`) are computed strictly on the training split of each fold. The final test set retains all observations, extreme values included.
-- **Model selection**: 3-fold pilot across 5,000 listings (10 supervised models + median baseline), followed by scaling up to the 38,358 filtered training listings. Because **TabICLv2** (best on the pilot: \$57.45 MAE) exceeded one hour on the full training set, the final evaluation switched to **Kumo Tabular Small** (pre-trained in-context learning, 2 estimators).
+[Read the English report](report/report_en.md) | [Download the English PDF](report/report_en.pdf) | [Rapport en français](report/report_fr.md)
 
-## Key Results (Final Test Set — 9,779 Listings)
+---
 
-| Model | Features | MAE (USD) | RMSE (USD) | R² | Measured Time |
-|---|---|---:|---:|---:|---|
-| **Kumo Tabular Small** (`n_estimators=2`) | 10 tabular | **50.08** | 190.98 | 0.176 | 28.6 s prediction (MPS) |
-| **HistGradientBoosting** (comparable baseline) | 10 tabular | 54.58 | 190.76 | 0.177 | 2.2 s fit + prediction (CPU) |
-| **HistGradientBoosting** (full, default) | 10 tabular + `name` (TF-IDF/SVD) | 52.63 | 189.35 | 0.190 | 2.3 s fit / 0.02 s prediction (CPU) |
-| **HistGradientBoosting** (tuned `RandomizedSearchCV`) | 10 tabular + `name` (TF-IDF/SVD) | 52.33 | **189.19** | **0.191** | Regularized (`l2=10.0`, `lr=0.03`) |
+## Project Highlights
 
-### Visual Overview
+- **48,895 listings** from the Airbnb NYC 2019 dataset
+- **Leakage-safe 80/20 split** with 39,116 development listings and 9,779 untouched test listings
+- **Outlier handling on training folds only**, preserving the final test set for an honest evaluation
+- **10 supervised families compared** with 3-fold cross-validation
+- **Randomized hyperparameter tuning** for Histogram Gradient Boosting
+- **Pre-trained foundation-model inference** with Kumo Tabular Small
+- **Reusable Python API** and CLI demo for live local predictions
 
-![Predicted vs observed median by category](figures/category_inference.png)
+## Key Results
 
-![Permutation feature importance (full HGB)](figures/feature_importance.png)
+The primary success metric is Mean Absolute Error (MAE), measured in US dollars on the 9,779-listing test set.
 
-### Why Does Kumo Win on MAE (-\$4.50) but Not on RMSE / R²?
+| Model | Features | MAE | RMSE | R² |
+|---|---|---:|---:|---:|
+| **Kumo Tabular Small** | 10 structured features | **$50.08** | $190.98 | 0.176 |
+| HistGradientBoosting, tuned | 10 structured + listing title | **$52.33** | **$189.19** | **0.191** |
+| HistGradientBoosting, default | 10 structured + listing title | $52.63 | $189.35 | 0.190 |
+| HistGradientBoosting, shared features | 10 structured features | $54.58 | $190.76 | 0.177 |
 
-- **L1 (median) vs L2 (mean)**: Kumo outputs a distribution of **999 quantiles**. The selected point estimate is the **median** (index `499`), which is the optimal estimator for **L1 loss (MAE)**.
-- Conversely, `HistGradientBoostingRegressor` minimizes **L2 loss (MSE)** by default and predicts the conditional mean, which is mechanically favored on **RMSE** and **R²** when facing a heavily right-skewed price distribution.
-- **Operational trade-off**: Kumo substantially reduces typical median error, but remains ~13× slower than HGB and does not directly exploit free-text titles (`name`).
+**Kumo wins on MAE.** It returns the median from a 999-quantile distribution, making it a strong $L_1$ estimator for typical listing prices.
 
-## Running the Demo
+**Tuned Histogram Gradient Boosting wins on RMSE and R².** It minimizes squared error by default and also uses listing-title text through TF-IDF and 30-component Truncated SVD.
+
+## What This Project Demonstrates
+
+- Exploratory analysis of price distributions, neighborhoods, room types, geography, and correlations
+- Strict preprocessing and outlier rules fitted without test or cross-validation leakage
+- Numerical, categorical, and text feature engineering
+- Classical baselines, nonlinear ensembles, neural networks, and recent tabular foundation models
+- Bias-variance and overfitting diagnostics across train, cross-validation, and test sets
+- Permutation feature importance and category-level error analysis
+- Deterministic, validated local inference with saved model artifacts
+
+## Demo
+
+The demo loads saved artifacts and benchmark files. It does not retrain the models.
 
 ```bash
-# From the repository root (using the project's virtual environment)
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python predict.py
 ```
 
-The script runs without retraining: it loads the saved CSV benchmarks, predicts 3 contrasting NYC listings (Brooklyn/Williamsburg, Manhattan/Midtown, Bronx/Fordham) using both Kumo and HGB, and verifies basic invariants (determinism, positivity, and price ordering).
+The CLI prints benchmark summaries, compares live predictions for three contrasting NYC listings, and runs five smoke assertions for determinism, positivity, and geographic ordering.
 
-### Using as a Python Module
+## Python API
 
 ```python
 from predict import predict_price, predict_price_hgb
 
-kumo_price = predict_price(
-    name="Sunny private room near Bedford Ave",
-    neighbourhood_group="Brooklyn",
-    neighbourhood="Williamsburg",
-    room_type="Private room",
-    latitude=40.722825,
-    longitude=-73.95551,
-)
+listing = {
+    "name": "Sunny private room near Bedford Ave",
+    "neighbourhood_group": "Brooklyn",
+    "neighbourhood": "Williamsburg",
+    "room_type": "Private room",
+    "latitude": 40.722825,
+    "longitude": -73.95551,
+    "minimum_nights": 2,
+    "number_of_reviews": 12,
+    "reviews_per_month": 0.8,
+    "calculated_host_listings_count": 1,
+    "availability_365": 60,
+}
 
-hgb_price = predict_price_hgb(
-    name="Sunny private room near Bedford Ave",
-    neighbourhood_group="Brooklyn",
-    neighbourhood="Williamsburg",
-    room_type="Private room",
-    latitude=40.722825,
-    longitude=-73.95551,
-)
+kumo_price = predict_price(**listing)
+hgb_price = predict_price_hgb(**listing)
+
+print(f"Kumo: ${kumo_price:.2f}/night")
+print(f"HGB:  ${hgb_price:.2f}/night")
 ```
+
+`predict_price_hgb` uses the listing title. `predict_price` accepts `name` for interface consistency but uses the 10 structured features supported by Kumo.
 
 ## Project Structure
 
 ```text
-Airbnb-NYC-ML/
-├── predict.py                    # Inference API (Kumo & HGB) + CLI demo
-├── README.md                     # Project overview
-├── requirements.txt              # Exact Python dependencies
-├── Brewfile                      # System dependencies (pandoc, tectonic)
+.
 ├── data/
-│   └── AB_NYC_2019.csv           # Airbnb NYC 2019 dataset
+│   └── AB_NYC_2019.csv
 ├── notebooks/
-│   └── airbnb_nyc_price_modeling.ipynb # EDA, 10-model benchmarks, tuning, diagnostics, e-means
-├── figures/                      # 8 high-resolution charts (PNG)
-├── results/                      # Benchmark, diagnostic, and prediction CSVs
+│   └── airbnb_nyc_price_modeling.ipynb
+├── predict.py
+├── models/
+│   ├── hgb_airbnb.joblib
+│   └── kumo_context_airbnb.joblib
+├── figures/
+├── results/
 ├── report/
-│   ├── report_en.md              # English report Markdown source
-│   ├── report_en.pdf             # Compiled English report (8 pages)
-│   ├── report_fr.md              # French report Markdown source
-│   ├── report_fr.pdf             # Compiled French report (8 pages)
-│   └── build_report.sh           # Reproducible PDF build (`bash report/build_report.sh [en|fr|all]`)
-└── models/                       # Local `.joblib` artifacts (ignored by .gitignore)
+│   ├── report_en.md
+│   ├── report_en.pdf
+│   ├── report_fr.md
+│   ├── report_fr.pdf
+│   └── build_report.sh
+├── requirements.txt
+└── README.md
 ```
+
+## Reproduce the Analysis
+
+Open [the analysis notebook](notebooks/airbnb_nyc_price_modeling.ipynb) to inspect the EDA, model benchmarks, hyperparameter tuning, diagnostics, and feature engineering.
+
+To rebuild both reports:
+
+```bash
+bash report/build_report.sh all
+```
+
+The report build requires Pandoc and Tectonic. The PDF report is also included for direct review.
+
+## Visual Summary
+
+<p align="center">
+  <img src="figures/category_inference.png" alt="Median predictions by location and room type" width="49%">
+  <img src="figures/feature_importance.png" alt="Permutation feature importance" width="49%">
+</p>
+
+## Limitations
+
+The source dataset reflects listings published in 2019. The project uses a random split rather than a future-time split, and the test set includes unfiltered luxury listings. It does not include attributes such as square footage or bedroom count, so the reported metrics describe this dataset and feature set rather than current market performance.
+
+## Stack
+
+- **Data:** pandas, NumPy
+- **Machine learning:** scikit-learn, PyTorch
+- **Tabular models:** TabICL, TabM, Kumo Tabular
+- **Visualization:** Matplotlib
+- **Serialization:** joblib
+- **Reporting:** Pandoc, Tectonic
